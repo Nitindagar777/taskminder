@@ -60,7 +60,7 @@
                 display: none;
                 position: relative;
                 overflow: hidden;
-                background: #030305;
+                background: #000000;
             }
 
             @media (min-width: 1024px) {
@@ -78,9 +78,8 @@
                 position: absolute;
                 inset: 0;
                 background:
-                    radial-gradient(ellipse 600px 500px at 20% 30%, rgba(59, 130, 246, 0.12), transparent),
-                    radial-gradient(ellipse 500px 400px at 80% 70%, rgba(99, 102, 241, 0.10), transparent),
-                    radial-gradient(ellipse 400px 350px at 50% 90%, rgba(168, 85, 247, 0.06), transparent);
+                    radial-gradient(ellipse 600px 500px at 20% 30%, rgba(59, 130, 246, 0.06), transparent),
+                    radial-gradient(ellipse 500px 400px at 80% 70%, rgba(59, 130, 246, 0.03), transparent);
                 animation: meshShift 12s ease-in-out infinite alternate;
             }
 
@@ -106,15 +105,15 @@
             .orb {
                 position: absolute;
                 border-radius: 50%;
-                filter: blur(60px);
-                opacity: 0.4;
+                filter: blur(80px);
+                opacity: 0.15;
                 animation: orbFloat 8s ease-in-out infinite;
             }
 
             .orb-1 {
-                width: 300px;
-                height: 300px;
-                background: rgba(59, 130, 246, 0.25);
+                width: 280px;
+                height: 280px;
+                background: rgba(59, 130, 246, 0.2);
                 top: 10%;
                 left: 15%;
                 animation-delay: 0s;
@@ -122,9 +121,9 @@
             }
 
             .orb-2 {
-                width: 250px;
-                height: 250px;
-                background: rgba(99, 102, 241, 0.2);
+                width: 220px;
+                height: 220px;
+                background: rgba(59, 130, 246, 0.15);
                 bottom: 15%;
                 right: 10%;
                 animation-delay: -3s;
@@ -132,9 +131,9 @@
             }
 
             .orb-3 {
-                width: 180px;
-                height: 180px;
-                background: rgba(168, 85, 247, 0.15);
+                width: 160px;
+                height: 160px;
+                background: rgba(59, 130, 246, 0.1);
                 top: 55%;
                 left: 55%;
                 animation-delay: -5s;
