@@ -46,42 +46,57 @@ class ReminderController extends Controller
 
         $timeString = $request->input('snooze_time');
 
-        $newTime = match ($timeString) {
-            '5min' => Carbon::now()->addMinutes(5),
-            '15min' => Carbon::now()->addMinutes(15),
-            '1hr' => Carbon::now()->addHour(),
-            '1day' => Carbon::now()->addDay(),
-        };
+        try {
+            $newTime = match ($timeString) {
+                '5min' => Carbon::now()->addMinutes(5),
+                '15min' => Carbon::now()->addMinutes(15),
+                '1hr' => Carbon::now()->addHour(),
+                '1day' => Carbon::now()->addDay(),
+                default => Carbon::now()->addMinutes(5),
+            };
 
-        // Reset status to unsent and set new dispatch time
-        $reminder->update([
-            'remind_at' => $newTime,
-            'is_sent' => false,
-            'sent_at' => null,
-        ]);
-
-        // Also update task-level reminder_at field to keep it synchronized!
-        $reminder->task->update([
-            'reminder_at' => $newTime,
-        ]);
-
-        ActivityLogger::log(
-            Auth::id(),
-            $reminder->task_id,
-            'reminder_snoozed',
-            "Reminder for task '{$reminder->task->title}' was snoozed for {$timeString} (New due: " . $newTime->format('M d, h:i A') . ")",
-            ['snooze_duration' => $timeString, 'new_remind_at' => $newTime]
-        );
-
-        if ($request->ajax() || $request->wantsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => "Reminder snoozed for {$timeString} successfully.",
-                'new_time' => $newTime->diffForHumans()
+            // Reset status to unsent and set new dispatch time
+            $reminder->update([
+                'remind_at' => $newTime,
+                'is_sent' => false,
+                'sent_at' => null,
             ]);
-        }
 
-        return redirect()->back()->with('success', "Reminder snoozed successfully.");
+            // Also update task-level reminder_at field to keep it synchronized!
+            if ($reminder->task) {
+                $reminder->task->update([
+                    'reminder_at' => $newTime,
+                ]);
+            }
+
+            ActivityLogger::log(
+                Auth::id(),
+                $reminder->task_id,
+                'reminder_snoozed',
+                "Reminder for task '{$reminder->task->title}' was snoozed for {$timeString} (New due: " . $newTime->format('M d, h:i A') . ")",
+                ['snooze_duration' => $timeString, 'new_remind_at' => $newTime]
+            );
+
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => "Reminder snoozed for {$timeString} successfully.",
+                    'new_time' => $newTime->diffForHumans()
+                ]);
+            }
+
+            return redirect()->back()->with('success', "Reminder snoozed successfully.");
+
+        } catch (\Exception $e) {
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to snooze reminder. Please try again.',
+                ], 500);
+            }
+
+            return redirect()->back()->with('error', 'Failed to snooze reminder. Please try again.');
+        }
     }
 
     /**

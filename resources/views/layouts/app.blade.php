@@ -289,6 +289,9 @@
                 currentReminderText: '',
                 currentReminderId: null,
                 snoozeTime: '5min',
+                handledReminderIds: [],
+                isProcessingSnooze: false,
+                isProcessingDismiss: false,
                 
                 // Pomodoro state
                 timerRunning: false,
@@ -369,68 +372,133 @@
 
                 // Real-time Reminders Polling
                 pollReminders() {
-                    fetch('{{ route("reminders.pending") }}')
+                    fetch('{{ route("reminders.pending") }}', {
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    })
                         .then(res => res.json())
                         .then(data => {
                             if (data && data.length > 0) {
                                 this.pendingAlertsCount = data.length;
                                 
-                                // Show modal for the first pending reminder
-                                let first = data[0];
-                                this.currentReminderId = first.id || first._id;
-                                this.currentReminderText = first.message;
+                                // Don't re-show modal if already open or being processed
+                                if (this.activeReminderModal) return;
+
+                                // Find the first reminder that hasn't been handled yet
+                                let unhandled = data.find(r => !this.handledReminderIds.includes(r.id || r._id));
+                                if (!unhandled) return;
+
+                                let reminderId = unhandled.id || unhandled._id;
+                                this.currentReminderId = reminderId;
+                                this.currentReminderText = unhandled.message;
+                                this.snoozeTime = '5min';
                                 this.activeReminderModal = true;
 
                                 // Browser Notification
                                 if (Notification.permission === 'granted') {
                                     new Notification("Task Reminder Alert!", {
-                                        body: first.message,
+                                        body: unhandled.message,
                                         icon: "/icons/icon-192x192.png"
                                     });
                                 }
                             } else {
                                 this.pendingAlertsCount = 0;
+                                // Clear handled IDs when there are no more pending reminders
+                                this.handledReminderIds = [];
                             }
+                        })
+                        .catch(err => {
+                            console.error('Failed to poll reminders:', err);
                         });
                 },
 
                 performSnooze() {
+                    if (this.isProcessingSnooze || !this.currentReminderId) return;
+                    this.isProcessingSnooze = true;
+
                     fetch(`/reminders/${this.currentReminderId}/snooze`, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            'X-Requested-With': 'XMLHttpRequest'
                         },
                         body: JSON.stringify({ snooze_time: this.snoozeTime })
                     })
-                    .then(res => res.json())
+                    .then(res => {
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        return res.json();
+                    })
                     .then(data => {
                         this.activeReminderModal = false;
+                        this.isProcessingSnooze = false;
+                        this.snoozeTime = '5min';
                         this.pollReminders();
                         Toastify({
-                            text: "Reminder snoozed successfully!",
+                            text: data.message || "Reminder snoozed successfully!",
                             duration: 3000,
-                            style: { background: "#3B82F6" }
+                            gravity: "top",
+                            position: "right",
+                            style: { background: "linear-gradient(to right, #3B82F6, #2563EB)", borderRadius: "12px" }
+                        }).showToast();
+                    })
+                    .catch(err => {
+                        this.isProcessingSnooze = false;
+                        console.error('Snooze failed:', err);
+                        Toastify({
+                            text: "Failed to snooze reminder. Please try again.",
+                            duration: 4000,
+                            gravity: "top",
+                            position: "right",
+                            style: { background: "linear-gradient(to right, #EF4444, #DC2626)", borderRadius: "12px" }
                         }).showToast();
                     });
                 },
 
                 performDismiss() {
+                    if (this.isProcessingDismiss || !this.currentReminderId) return;
+                    this.isProcessingDismiss = true;
+
+                    // Track this reminder as handled so polling doesn't re-show it
+                    this.handledReminderIds.push(this.currentReminderId);
+
                     fetch(`/reminders/${this.currentReminderId}/dismiss`, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            'X-Requested-With': 'XMLHttpRequest'
                         }
                     })
-                    .then(res => res.json())
+                    .then(res => {
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        return res.json();
+                    })
                     .then(data => {
                         this.activeReminderModal = false;
+                        this.isProcessingDismiss = false;
                         this.pollReminders();
                         Toastify({
-                            text: "Reminder dismissed.",
+                            text: "Reminder acknowledged.",
                             duration: 3000,
-                            style: { background: "#10B981" }
+                            gravity: "top",
+                            position: "right",
+                            style: { background: "linear-gradient(to right, #10B981, #059669)", borderRadius: "12px" }
+                        }).showToast();
+                    })
+                    .catch(err => {
+                        this.isProcessingDismiss = false;
+                        console.error('Dismiss failed:', err);
+                        Toastify({
+                            text: "Failed to dismiss reminder. Please try again.",
+                            duration: 4000,
+                            gravity: "top",
+                            position: "right",
+                            style: { background: "linear-gradient(to right, #EF4444, #DC2626)", borderRadius: "12px" }
                         }).showToast();
                     });
                 }
